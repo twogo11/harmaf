@@ -1,0 +1,122 @@
+
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: #050505;
+  overflow: hidden;
+  touch-action: none;
+  --glass: inset(11% 8.5% 14.5% round 9%);
+}
+.monitor, .signal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 25.505% 6.376% 19.129% 19.129% 1fr;
+  background: url(/crt.webp) center / 100% 100%;
+}
+.top, .controls { position: relative; }
+.top i {
+  position: absolute;
+  left: 14.3%;
+  top: 80%;
+  width: 1.6%;
+  height: 10%;
+  background: #090909;
+  opacity: 0;
+  animation: blink 1.8s steps(1) infinite;
+}
+.controls button {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  translate: -50% -50%;
+  width: 27.1%;
+  height: 39%;
+  display: grid;
+  place-items: center;
+  color: #ce3030;
+  border: max(2px, .22vw) solid #b12323;
+  transition: color 160ms, background-color 160ms, border-color 160ms;
+}
+.controls button::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, 50% - 23px) 0;
+}
+.controls svg { width: min(11vw, 26vh); }
+.controls button:is(:hover,:focus-visible) {
+  color: #ff5750;
+  border-color: currentColor;
+  background: #c721211a;
+}
+/* Expand the dark bands between the original artwork's horizontal slices. */
+@media (aspect-ratio < 5/4) {
+  .monitor, .signal {
+    background: none;
+    grid-template-rows: 19vw 1fr 12vw 1.8fr 23vw;
+  }
+  :is(.monitor, .signal) > div { background-image: url(/crt.webp); }
+  .top { background-size: 100% 392.083%; }
+  .gap { background-size: 100% 1568.333%; background-position: center 27.242%; }
+  .title { background-size: 100% 522.778%; background-position: center 39.422%; }
+  .controls { background-size: 100% 522.778%; background-position: center 63.075%; }
+  .bottom { background-size: 100% 334.875%; background-position: bottom; }
+  .controls button { width: clamp(27.1%, 210px, 61%); height: clamp(44px, 5vw, 64px); }
+  .controls svg { width: 51%; }
+  .intro { --glass: inset(8vw 9% 11vw round 7%); }
+}
+
+/* Both layers share the same crop. Only the glass carries a moving signal. */
+.monitor, .screen {
+  position: absolute;
+  inset: -.65% -2.45% -2.65%;
+}
+.screen {
+  clip-path: var(--glass);
+  background: #050505;
+}
+.signal { animation: jitter 8.3s steps(1) infinite; }
+.screen::before, .screen::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.screen::after {
+  background: repeating-linear-gradient(#0004 0 1px, transparent 1px 4px), #ffffff05;
+  animation: scan 1.45s linear infinite, flicker 1.37s linear infinite;
+}
+.screen::before {
+  height: 17%;
+  background: linear-gradient(transparent, #fff6e809 55%, #0001 64%, transparent);
+  animation: roll 9s linear infinite;
+}
+.intro[data-closing="true"] { animation: reveal 700ms both; }
+.intro[data-closing="true"] .signal { animation: collapse 700ms both; }
+@keyframes blink { 66% { opacity: .88; } }
+@keyframes scan { to { transform: translateY(4px); } }
+@keyframes roll { from { transform: translateY(-60%); } to { transform: translateY(550%); } }
+@keyframes jitter {
+  0%, 33%, 81% { transform: none; }
+  32%, 80.5% { transform: translateX(1px); }
+  32.6% { transform: translateX(-1px); }
+}
+@keyframes flicker {
+  0%, 44%, 66%, 100% { opacity: .88; }
+  9%, 39%, 74% { opacity: .65; }
+  12%, 50%, 93% { opacity: 1; }
+}
+@keyframes collapse {
+  42% { transform: scale(1,.004); }
+  63%,100% { transform: scale(.001,.004); opacity: 0; }
+}
+@keyframes reveal { 46% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .top i, .screen::before, .screen::after, .signal, .intro[data-closing="true"] .signal { animation: none; }
+  .screen::before { display: none; }
+  .intro[data-closing="true"] { animation-duration: 100ms; }
+}
+

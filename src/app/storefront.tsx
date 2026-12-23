@@ -1,7 +1,8 @@
 "use client";
 
+import VideoHero from "./video-hero";
 import { createHeroMotion } from "./hero-motion";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Menu, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
@@ -89,7 +90,7 @@ export default function Storefront() {
     gesture.current = null;
     setNotice("");
     motion.current?.reset();
-    window.history.replaceState(window.history.state, "", "/");
+    window.history.replaceState(window.history.state, "", "/home");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -150,9 +151,36 @@ export default function Storefront() {
     dialog.current?.showModal();
   }
 
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
       <main>
+      <VideoHero navigation={
+        <header className="site-header editorial-header">
+          <Link className="wordmark editorial-wordmark" href="/home" onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            resetHome();
+          }} aria-label="HAR MAF нүүр хуудас">
+            <Image src="/hero/har-maf.webp" width={58} height={36} unoptimized alt="" />
+            <span aria-hidden="true">HAR MAF</span>
+          </Link>
+          <nav id="hero-menu" aria-label="Үндсэн цэс" className="site-nav editorial-links" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
+            <a href="#members">ГИШҮҮД</a>
+            <a href="#works">УРАН БҮТЭЭЛ</a>
+            <a href="#drops">MERCH</a>
+            <a href="https://www.youtube.com/watch?v=tV9P6_lK-Ww">ТОГЛОЛТ</a>
+          </nav>
+          <div className="editorial-actions">
+            <button type="button" aria-label={`Сагс (${bagCount})`} onClick={() => { setNotice(""); dialog.current?.showModal(); }}>
+              <ShoppingBag size={19} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Цэс" aria-controls="hero-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+              <Menu size={22} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+      } />
       <section className="hero" id="top" ref={hero} aria-label="Онцлох бүтээгдэхүүн" style={{
         "--accent": products[0].accent,
       } as CSSProperties}>
@@ -163,22 +191,6 @@ export default function Storefront() {
               "--ambient": product.ambient, "--light": product.light,
             } as CSSProperties} />
         ))}
-        <header className="site-header">
-          <Link className="wordmark" href="/" onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            resetHome();
-          }} aria-label="HAR MAF нүүр хуудас">
-            <Image src="/hero/har-maf.webp" width={58} height={36} unoptimized alt="" />
-          </Link>
-          <nav aria-label="Үндсэн цэс" className="site-nav flex items-center">
-            <a href="#drops">Коллекц</a>
-            <a href="#about">Бидний тухай</a>
-          </nav>
-          <button className="bag-button flex items-center" onClick={() => { setNotice(""); dialog.current?.showModal(); }}>
-            <ShoppingBag size={15} aria-hidden="true" /> Сагс <span>{number(bagCount)}</span>
-          </button>
-        </header>
         <h1 className="sr-only">HAR MAF анхны коллекц</h1>
 
         <div className="info-column">

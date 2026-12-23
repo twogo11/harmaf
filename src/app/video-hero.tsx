@@ -1,0 +1,71 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { preloadHeroVideo } from "./hero-video";
+import styles from "./video-hero.module.css";
+
+const introduction = [
+  "HAR MAF бол Монголын уран бүтээлчдийн нэгдэл.",
+  "Бид 2020 оноос HAR MAF нэрээр бүтээлээ гаргаж эхэлсэн.",
+  "Хип хоп, Memphis, G-funk, электро, поп урсгалаар уран бүтээл туурвидаг.",
+];
+const members = [
+  "168", "290", "CILI", "BEKATRINA", "BAATARFLY", "MERGEN",
+  "COZYSLASHCLOT", "HXSOYVM", "TSENDO", "XOMBOO", "NIMA",
+];
+
+
+export default function VideoHero({ navigation }: { navigation: ReactNode }) {
+  const media = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [showChrome, setShowChrome] = useState(false);
+
+  useEffect(() => {
+    const host = media.current!;
+    const video = preloadHeroVideo();
+    const reveal = () => {
+      setReady(true);
+      setShowChrome(true);
+    };
+    const fallback = window.setTimeout(() => setShowChrome(true), 2500);
+    video.addEventListener("loadeddata", reveal);
+    host.append(video);
+    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) reveal();
+    void video.play().catch(() => undefined);
+
+    return () => {
+      clearTimeout(fallback);
+      video.removeEventListener("loadeddata", reveal);
+      if (video.parentElement === host) {
+        video.pause();
+        video.remove();
+      }
+    };
+  }, []);
+
+  return (
+    <section className={styles.hero} aria-label="HAR MAF" data-ready={ready} data-reveal={showChrome}>
+      <div className={styles.media} ref={media} />
+      <div className={styles.navigation}>{navigation}</div>
+      <div className={styles.brand}>
+        <Image src="/hero/har-maf.webp" width={58} height={36} unoptimized alt="HAR MAF" />
+      </div>
+      <div className={styles.intro} id="works">
+        <h2>БИДНИЙ ТУХАЙ</h2>
+        {introduction.map((line, index) => <p key={line} style={{ "--order": index } as CSSProperties}>{line}</p>)}
+      </div>
+      <div className={styles.members} id="members">
+        <h2>ГИШҮҮД</h2>
+        <ul>{members.map((name, index) => <li key={name} style={{ "--order": index } as CSSProperties}>{name}</li>)}</ul>
+      </div>
+      <div className={styles.corners}>
+        <span>ULAANBAATAR, MONGOLIA</span>
+        <span>HAR MAF © 2026</span>
+      </div>
+      <a className={styles.prompt} href="#top">
+        ЦААШ ҮЗЭХ <span aria-hidden="true">↓</span>
+      </a>
+    </section>
+  );
+}
