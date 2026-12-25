@@ -1,0 +1,97 @@
+@font-face {
+  font-family: "Big Shoulders Display";
+  src: url("/fonts/big-shoulders-900.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: block;
+}
+
+/* Stage 1: outer background, visually distinct from the pure-black capsule. */
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100svh;
+  min-height: 520px;
+  overflow: clip;
+  background: #101010;
+  --type-font-size: 13.8vh;
+  --type-line: 0.851;
+  --col-w: 7.3vh;
+  --perspective: 2200px;
+  --sx-0: 1;
+  --sx-1: 1;
+  --sx-2: 1;
+  --sx-3: 0.72;
+  --sx-4: 1;
+  --sx-5: 1.25;
+}
+
+/* Stage 2: expanding capsule, driven by clip-path so children stay unscaled. */
+.capsule {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  clip-path: inset(9vh 43.5vw round 999px);
+  contain: paint;
+  will-change: clip-path;
+}
+
+/* Stage 3: cylindrical typography surface. */
+.field {
+  position: absolute;
+  inset: 0;
+  perspective: var(--perspective);
+  perspective-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.column {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--col-w);
+  margin-left: calc(var(--col-w) / -2);
+  transform-origin: 50% 50%;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+
+.letter {
+  display: block;
+  width: 100%;
+  font-family: "Big Shoulders Display", "Barlow Condensed", Impact, sans-serif;
+  font-weight: 900;
+  font-size: var(--type-font-size);
+  line-height: var(--type-line);
+  letter-spacing: 0;
+  text-align: center;
+  color: #E50914;
+  transform-origin: 50% 50%;
+  user-select: none;
+}
+
+.letter[data-i="0"] { transform: scaleX(var(--sx-0)); }
+.letter[data-i="1"] { transform: scaleX(var(--sx-1)); }
+.letter[data-i="2"] { transform: scaleX(var(--sx-2)); }
+.letter[data-i="3"] { transform: scaleX(var(--sx-3)); }
+.letter[data-i="4"] { transform: scaleX(var(--sx-4)); }
+.letter[data-i="5"] { transform: scaleX(var(--sx-5)); }
+
+/* Stage 4: reserved for Phase 02 foreground artist gallery. Intentionally empty. */
+.galleryLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 680px) {
+  .capsule { clip-path: inset(10vh 36vw round 999px); }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 681px) {
+  .capsule { clip-path: inset(9vh 43.5vw round 999px); }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 680px) {
+  .capsule { clip-path: inset(10vh 36vw round 999px); }
+}

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { preloadHeroVideo } from "./hero-video";
+import { artists } from "./artists";
 import styles from "./video-hero.module.css";
 
 const introduction = [
@@ -10,10 +11,7 @@ const introduction = [
   "Бид 2020 оноос HAR MAF нэрээр бүтээлээ гаргаж эхэлсэн.",
   "Хип хоп, Memphis, G-funk, электро, поп урсгалаар уран бүтээл туурвидаг.",
 ];
-const members = [
-  "168", "290", "CILI", "BEKATRINA", "BAATARFLY", "MERGEN",
-  "COZYSLASHCLOT", "HXSOYVM", "TSENDO", "XOMBOO", "NIMA",
-];
+const members = artists.map(({ name }) => name);
 
 
 export default function VideoHero({ navigation }: { navigation: ReactNode }) {
@@ -34,9 +32,30 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) reveal();
     void video.play().catch(() => undefined);
 
+    // Pause the hero video when it is offscreen to stop decode/compositing work,
+    // resume when it comes back into view. This avoids wasting GPU cycles on a
+    // video the user cannot see while scrolling through the rest of the page.
+    let observer: IntersectionObserver | null = null;
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          if (entry.isIntersecting) {
+            void video.play().catch(() => undefined);
+          } else {
+            video.pause();
+          }
+        },
+        { threshold: 0 },
+      );
+      observer.observe(video);
+    }
+
     return () => {
       clearTimeout(fallback);
       video.removeEventListener("loadeddata", reveal);
+      if (observer) observer.disconnect();
       if (video.parentElement === host) {
         video.pause();
         video.remove();
@@ -63,7 +82,7 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
         <span>ULAANBAATAR, MONGOLIA</span>
         <span>HAR MAF © 2026</span>
       </div>
-      <a className={styles.prompt} href="#top">
+      <a className={styles.prompt} href="#artists">
         ЦААШ ҮЗЭХ <span aria-hidden="true">↓</span>
       </a>
     </section>

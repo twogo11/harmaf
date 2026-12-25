@@ -1,5 +1,6 @@
 "use client";
 
+import KineticType from "./kinetic-type";
 import VideoHero from "./video-hero";
 import { createHeroMotion } from "./hero-motion";
 import { Menu, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
@@ -166,7 +167,7 @@ export default function Storefront() {
             <span aria-hidden="true">HAR MAF</span>
           </Link>
           <nav id="hero-menu" aria-label="Үндсэн цэс" className="site-nav editorial-links" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
-            <a href="#members">ГИШҮҮД</a>
+            <a href="#artists">ГИШҮҮД</a>
             <a href="#works">УРАН БҮТЭЭЛ</a>
             <a href="#drops">MERCH</a>
             <a href="https://www.youtube.com/watch?v=tV9P6_lK-Ww">ТОГЛОЛТ</a>
@@ -181,6 +182,7 @@ export default function Storefront() {
           </div>
         </header>
       } />
+      <KineticType />
       <section className="hero" id="top" ref={hero} aria-label="Онцлох бүтээгдэхүүн" style={{
         "--accent": products[0].accent,
       } as CSSProperties}>
