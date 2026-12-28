@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import DesktopScroll from "./desktop-scroll";
 import BrandCursor from "./brand-cursor";
 import { previewMotion } from "./motion-preference";
 import "./globals.css";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="mn" className="antialiased" data-preview-motion={previewMotion || undefined}>
-      <body>{children}<BrandCursor /></body>
+      <body><DesktopScroll />{children}<BrandCursor /></body>
     </html>
   );
 }

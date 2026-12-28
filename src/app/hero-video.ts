@@ -12,6 +12,17 @@ export function preloadHeroVideo() {
   video.loop = true;
   video.playsInline = true;
   video.setAttribute("aria-hidden", "true");
-  video.src = source;
+  // Select once so the CRT preload and the hero share one decoder.
+  const mobile = matchMedia("(pointer: coarse) and (max-width: 1024px)").matches;
+  if (mobile) {
+    video.addEventListener("error", () => {
+      if (!video) return;
+      video.src = source;
+      if (video.isConnected) void video.play().catch(() => {});
+    }, { once: true });
+  }
+  video.src = mobile
+    ? source.replace("/upload/", "/upload/c_scale,w_1280,fps_30,vc_h264,ac_none,q_auto:good/")
+    : source;
   return video;
 }

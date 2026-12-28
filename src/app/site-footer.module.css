@@ -1,0 +1,75 @@
+.footer {
+  --red: #e50914;
+  background: #030303;
+  color: #faf9f6;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1vw;
+}
+.inner {
+  margin-inline: var(--gutter);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.mast, .credits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.mast { padding-block: clamp(34px, 5svh, 84px) clamp(22px, 3svh, 52px); }
+.mast img { width: clamp(60px, 6vw, 116px); height: auto; }
+.mast span, .columns h2 {
+  font-size: clamp(10px, .8vw, 14px);
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+.mast span { color: #ccc; text-align: right; }
+.footer hr { border: 0; border-top: 1px solid #383838; transform-origin: left; }
+.columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 57% 1fr;
+  align-content: center;
+  padding-block: clamp(52px, 8svh, 120px);
+}
+.columns h2 { color: #a9a9a9; margin-bottom: clamp(16px, 2svh, 32px); }
+.columns p, .columns a {
+  font: 700 clamp(25px, 2.6vw, 58px)/1.18 "Roboto Condensed", sans-serif;
+  letter-spacing: -.025em;
+}
+.columns p, .columns a, .credits a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.footer a { width: fit-content; transition: color .2s; }
+.footer a:is(:hover, :focus-visible) { color: var(--red); }
+.columns a { gap: .36em; padding-block: .09em; }
+.columns a svg { width: .62em; height: .62em; transition: transform .25s; }
+.columns a:is(:hover, :focus-visible) svg { transform: translate(3px, -3px); }
+.columns .email { font-size: clamp(20px, 2vw, 40px); max-width: 95%; overflow-wrap: anywhere; }
+.credits {
+  padding-block: 14px clamp(32px, 5svh, 74px);
+  font-size: clamp(12px, .92vw, 16px);
+  line-height: 1.65;
+  color: #aaa;
+}
+.credits a { color: white; justify-content: center; min-width: 44px; margin-right: -10px; }
+.mask { overflow: hidden; margin-inline: 1.5vw; }
+.mask svg { width: 100%; height: auto; display: block; fill: var(--red); }
+.mask text { font: 900 210px "Big Shoulders Display", sans-serif; letter-spacing: -.035em; }
+@media (max-width: 680px) {
+  .columns { grid-template-columns: 1fr; gap: 42px; padding-block: 44px; }
+  .columns h2 { margin-bottom: 10px; }
+  .columns a, .columns p { font-size: clamp(23px, 6.6vw, 34px); }
+  .mast span { font-size: 9px; }
+  .credits p { max-width: 32ch; }
+  .mask { margin-inline: 3vw; }
+  .footer { padding-bottom: 3vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .columns a:is(:hover, :focus-visible) svg { transform: none; }
+}

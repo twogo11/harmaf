@@ -5,16 +5,22 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { artwork, artworkUrl } from "./artist-artwork";
 import { artists, type Artist } from "./artists";
-import { UpcomingShows } from "./live-shows";
+import { LiveShows } from "./live-shows";
+import { createShowMotion, showScreens } from "./show-motion";
 import { previewMotion } from "./motion-preference";
 import styles from "./kinetic-type.module.css";
 
-const timing = { screens: 9.5, handoff: .7, land: .12, wall: .20, exit: .90 };
 const sequence: [Artist["slug"], string][] = [
-  ["168", "168"], ["bekatrina", "BEK"], ["cozyslashclot", "COZY"],
+  ["168", "168"], ["bekatrina", "BEKATRINA"], ["cozyslashclot", "COZY"],
   ["290", "290"], ["nma", "NMA"], ["xomboo", "XOMBOO"], ["cili", "CILI"],
-  ["baatarfly", "BAATARFLY"], ["mergen", "MERGEN"], ["hxsoyvm", "HYSOM"],
+  ["baatarfly", "BAATARFLY"],
+  // ["mergen", "MERGEN"], ["hxsoyvm", "HYSOM"],
 ];
+// Preserve 190svh of entry, 66.5svh per artist, and 95svh of exit.
+const screens = 1.9 + sequence.length * .665 + .95;
+const timing = { screens, handoff: .7, land: 1.14 / screens, wall: 1.9 / screens, exit: 1 - .95 / screens };
+const showStart = screens + timing.handoff;
+const totalScreens = showStart + showScreens;
 // Signed viewport-height fractions for each portrait's incoming position.
 const elevations = [-.15, .13, -.17, .14, -.12, .17, -.14, .16, -.16, .13];
 const portraits = sequence.map(([slug, name]) => ({
@@ -55,21 +61,19 @@ export default function KineticType({ children }: { children: ReactNode }) {
     const root = track.current!;
     const stage = root.querySelector<HTMLElement>("[data-stage]")!;
     const hero = root.querySelector<HTMLElement>("[data-video-hero]")!;
+    const media = hero.querySelector<HTMLElement>("[data-hero-media]")!;
     const logo = hero.querySelector<HTMLElement>("[data-brand]")!;
     const live = stage.querySelector<HTMLElement>("[data-live]")!;
     const field = stage.querySelector<HTMLElement>("[data-field]")!;
-    const footage = live.querySelector<HTMLElement>("[data-footage]")!;
-    const headline = live.querySelector<HTMLElement>("[data-headline]")!;
-    const status = live.querySelector<HTMLElement>("[data-status]")!;
-    const location = live.querySelector<HTMLElement>("[data-location]")!;
     const columns = Array.from(root.querySelectorAll<HTMLElement>("[data-column]"));
     const images = Array.from(root.querySelectorAll<HTMLImageElement>("[data-portrait]"));
     const cards = Array.from(root.querySelectorAll<HTMLElement>("[data-card]"));
     const fronts = cards.map(card => card.querySelector("figure")!);
-    const backs = cards.map(card => card.querySelector<HTMLElement>("[data-artwork]"));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches && !previewMotion;
     if (reduced) {
       root.dataset.static = "";
+      root.querySelector("[data-show-anchor]")!.removeAttribute("id");
+      live.id = "shows";
       images.forEach((img, i) => {
         cards[i].hidden = false;
         img.loading = "lazy";
@@ -79,9 +83,11 @@ export default function KineticType({ children }: { children: ReactNode }) {
     }
 
     gsap.registerPlugin(ScrollTrigger);
+    const shows = createShowMotion(live);
     const sleeves = cards.map((card, i) =>
       Array.from(card.querySelectorAll<HTMLElement>("[data-sleeve]"), (el, j) => ({
-        el, lag: 1 - portraits[i].assets[j].depth,
+        el, group: el.parentElement!, image: el.querySelector("img")!,
+        asset: portraits[i].assets[j],
       }))
     );
     const visibility = new IntersectionObserver(entries => {
@@ -97,6 +103,7 @@ export default function KineticType({ children }: { children: ReactNode }) {
     function measure() {
       const vw = stage.clientWidth;
       const vh = stage.clientHeight;
+      shows.resize(vw, vh);
       const mobile = vw < 680;
       // Halve both intervals to keep the same cylinder radius and travel.
       const pitch = vw * (mobile ? .27 : vw < 1000 ? .145 : .095) / 2;
@@ -127,22 +134,24 @@ export default function KineticType({ children }: { children: ReactNode }) {
 
     let m = measure();
     let progress = 0;
-    // Start with two portraits, then fill the queue as soon as scrolling begins.
+    // Keep only a short lookahead on phones while the hero is playing.
     // Prioritize the focal area when a visitor jumps directly into the sequence.
     const slot = (timing.exit - timing.wall) / portraits.length;
     let pending = 0;
+    let remaining = images.length;
     function prepare() {
       if (disposed) return;
-      const focus = (progress - timing.wall) / slot - .5;
+      const focus = (progress * totalScreens / timing.screens - timing.wall) / slot - .5;
       while (pending < 2) {
         let next = -1;
         images.forEach((img, i) => {
-          if (img.hasAttribute("src") || (!progress && i >= 2)) return;
+          if (img.hasAttribute("src") || (i >= 2 && (!progress || (m.mobile && i > focus + 3)))) return;
           if (next < 0 || Math.abs(i - focus) < Math.abs(next - focus)) next = i;
         });
         if (next < 0) return;
         const img = images[next];
         pending++;
+        remaining--;
         img.src = portraits[next].image;
         void img.decode().catch(() => {}).finally(() => {
           pending--;
@@ -152,25 +161,25 @@ export default function KineticType({ children }: { children: ReactNode }) {
     }
 
     function render(value: number) {
+      const previous = progress;
       progress = value;
-      // Keep all artist cues on the original 950svh, then hand off the same logo.
-      const screens = value * (timing.screens + timing.handoff);
+      const screens = value * totalScreens;
+      if (screens >= showStart || previous * totalScreens >= showStart) {
+        shows.render(screens - showStart);
+        if (screens >= showStart && previous * totalScreens >= showStart) return;
+      }
       const p = clamp01(screens / timing.screens);
       const t = clamp01((screens - timing.screens) / timing.handoff);
       const centerLogo = smooth(t / .52);
       if (t > 0 || live.style.visibility === "visible") {
         live.style.visibility = t > 0 ? "visible" : "hidden";
         field.style.opacity = String(1 - smooth(t / .38));
-        footage.style.opacity = String(smooth((t - .12) / .64));
-        const title = smooth((t - .48) / .4);
-        headline.style.opacity = String(title);
-        headline.style.transform = "translateY(" + (1 - title) * 32 + "px)";
-        status.style.opacity = location.style.opacity = String(smooth((t - .68) / .32));
+        live.style.opacity = String(smooth((t - .16) / .84));
       }
       const { land, wall, exit } = timing;
       const transfer = smooth(p / land);
       const lift = m.heroHeight * smooth(p / (land * .78));
-      hero.style.setProperty("--video-opacity", String(1 - smooth(p / (land * .74))));
+      media.style.opacity = String(1 - smooth(p / (land * .74)));
       hero.style.transform = `translateY(${-lift}px)`;
       if (p > 0 && !hero.hasAttribute("data-moving")) hero.setAttribute("data-moving", "");
       const spread = smooth((p - land * .36) / (wall - land * .36)) * (1 - smooth((p - exit) / (1 - exit)));
@@ -190,6 +199,7 @@ export default function KineticType({ children }: { children: ReactNode }) {
         const alpha = center ? reveal : smooth((spread * (m.limit + 1) - distance + .65) / 1.5);
         const visible = distance <= m.limit && alpha > 0;
         if (el.hidden === visible) el.hidden = !visible;
+        if (!visible && COLUMNS[i] !== landingColumn) return;
         const angle = s * m.delta * spread;
         // Leave room for the central glyph as its neighbors unfold.
         const gap = Math.max(0, m.width * growth * .72 - m.pitch * spread);
@@ -213,8 +223,8 @@ export default function KineticType({ children }: { children: ReactNode }) {
         logo.style.visibility = glyphMix === 1 ? "hidden" : "visible";
       });
 
-      if (pending < 2 && !images.every(img => img.hasAttribute("src"))) prepare();
-      const position = (p - wall) / slot - .5 - smooth((wall - p) / .035);
+      if (pending < 2 && remaining > 0) prepare();
+      const position = (p - wall) / slot - .5 - smooth((wall - p) / (slot / 2));
       cards.forEach((card, i) => {
         const d = i - position;
         const active = Math.abs(d) < 1.65;
@@ -225,18 +235,23 @@ export default function KineticType({ children }: { children: ReactNode }) {
         const x = travel * m.vw * (m.mobile ? .68 : .445);
         const y = m.vh * elevations[i] * depth * (travel < 0 ? -.85 : 1);
         const rotation = m.mobile ? 0 : -7 * Math.sign(travel) * depth;
-        for (const { el, lag } of sleeves[i]) {
-          // Local counter-travel stays bounded at the edges of the stage.
-          const offset = Math.max(-m.vw * .32, Math.min(m.vw * .32, x));
-          el.style.transform = `translate3d(${-offset * lag * (m.mobile ? .65 : 1)}px,${-y * lag}px,0)`;
-          el.style.opacity = String(1 - smooth((Math.abs(travel) - .48) / .52));
-        }
-        // Share a camera and transform, but keep every sleeve below every portrait.
         const transform = `translate(-50%, -50%) perspective(1600px) translate3d(${x}px,${y}px,0) rotateY(${rotation}deg) scale(${1 - .25 * depth})`;
-        fronts[i].style.zIndex = String(1 + Math.round(100 * (1 - depth)));
+        fronts[i].style.zIndex = String(400 + Math.round(99 * (1 - depth)));
         fronts[i].style.transform = transform;
-        const back = backs[i];
-        if (back) back.style.transform = transform;
+        for (const { el, group, image, asset } of sleeves[i]) {
+          if (m.mobile && !asset.mobile) continue;
+          // Prepare the adjacent groups before their artwork unfolds.
+          if (!image.srcset) image.srcset = image.dataset.sources!;
+          group.style.transform = transform;
+          const distance = Math.abs(travel);
+          const fold = smooth((distance - .08) / (.76 + asset.phase * .17));
+          const pull = fold * (m.mobile ? 27 : 44);
+          const lag = asset.parallax * (m.mobile ? .4 : 1);
+          const dx = Math.sign(50 - asset.x) * pull;
+          const dy = Math.sign(50 - asset.y) * pull * .52;
+          el.style.transform = `translate3d(calc(${dx}% - ${x * lag}px),calc(${dy}% - ${y * lag}px),0) scale(${1 - fold * .17})`;
+          group.style.opacity = String(1 - smooth((distance - .26) / (asset.layer === 5 ? .29 : .62)));
+        }
       });
     }
 
@@ -252,7 +267,6 @@ export default function KineticType({ children }: { children: ReactNode }) {
       frame = requestAnimationFrame(() => {
         m = measure();
         ScrollTrigger.refresh();
-        render(progress);
       });
     };
     window.addEventListener("resize", resize, { passive: true });
@@ -267,14 +281,15 @@ export default function KineticType({ children }: { children: ReactNode }) {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       trigger.kill();
+      shows.destroy();
     };
   }, []);
 
   return (
-    <div ref={track} className={styles.track} style={{ height: `${100 * (1 + timing.screens + timing.handoff)}svh` }}>
+    <div ref={track} className={styles.track} style={{ height: `${100 * (1 + totalScreens)}svh` }}>
       <div id="artists" className={styles.anchor} style={{ top: `${100 * timing.screens * timing.wall}svh` }} />
-      <div id="shows" className={styles.showsAnchor} />
-      <div data-live-range className={styles.showsAnchor} style={{ height: `${100 * timing.handoff}svh` }} />
+      <div id="shows" data-show-anchor className={styles.showsAnchor} style={{ top: `${100 * showStart}svh` }} />
+      <div data-live-range className={styles.showsAnchor} style={{ height: `${100 * (timing.handoff + showScreens)}svh` }} />
       <section data-stage className={styles.stage} aria-label="HAR MAF">
         {children}
         <div data-field className={styles.field} aria-hidden="true">
@@ -291,36 +306,40 @@ export default function KineticType({ children }: { children: ReactNode }) {
         <div className={styles.galleryLayer}>
           {portraits.map(({ name, assets }, i) => (
             <div key={name} data-card className={styles.card} hidden>
-              {assets.length > 0 && <div data-artwork className={styles.artwork} aria-hidden="true">
-                {assets.map(asset => (
-                  <div key={asset.path} data-sleeve={asset.type} className={styles.sleeve}
+              {assets.map(asset => (
+                <div key={asset.path} className={styles.artwork} aria-hidden="true"
+                  data-mobile={asset.mobile} style={{ zIndex: asset.layer * 100 }}>
+                  <div data-sleeve={asset.type} className={styles.sleeve}
                     style={{
-                      left: `${asset.x}%`, "--anchor-y": `${asset.y}%`, width: `${asset.scale}%`,
-                      rotate: `${asset.rotation}deg`,
-                      "--drift": asset.intensity,
-                      "--period": `${asset.period}s`,
+                      "--x": `${asset.x}%`, "--y": `${asset.y}%`,
+                      "--mx": asset.x < 50 ? "4%" : "96%",
+                      "--my": asset.y < 50 ? "-4%" : "104%",
+                      width: `${asset.scale}%`, aspectRatio: asset.ratio,
+                      "--rotation": `${asset.rotation}deg`,
+                      "--drift": asset.intensity, "--period": `${asset.period}s`,
                       "--delay": `${-asset.period * asset.phase}s`,
                     } as CSSProperties}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img alt="" loading="lazy" decoding="async"
-                      src={artworkUrl(asset.path, 320)}
-                      srcSet={[160, 240, 320, 480, 640].map(w => `${artworkUrl(asset.path, w)} ${w}w`).join(", ")}
-                      sizes="(max-width: 679px) 19vw, min(20vw, 27svh)" />
+                    <div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img alt="" decoding="async"
+                        data-sources={[160, 240, 320, 480, 640].map(w => `${artworkUrl(asset.path, w)} ${w}w`).join(", ")}
+                        sizes="(max-width: 679px) 23vw, min(24vw, 31svh)" />
+                    </div>
                   </div>
-                ))}
-              </div>}
+                </div>
+              ))}
               <figure>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img data-portrait alt={name} decoding="async" />
                 <figcaption>
                   <span>{name}</span>
-                  <span>{String(i + 1).padStart(2, "0")} / {portraits.length}</span>
+                  <span>{String(i + 1).padStart(2, "0")} / {String(portraits.length).padStart(2, "0")}</span>
                 </figcaption>
               </figure>
             </div>
           ))}
         </div>
-        <UpcomingShows />
+        <LiveShows />
       </section>
     </div>
   );

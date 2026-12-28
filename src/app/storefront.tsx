@@ -1,32 +1,32 @@
 "use client";
 
-import { PreviousShow } from "./live-shows";
+import SiteFooter from "./site-footer";
+import { ShowArchive } from "./live-shows";
 import KineticType from "./kinetic-type";
 import VideoHero from "./video-hero";
 import { createHeroMotion } from "./hero-motion";
-import { Menu, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Menu, ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { priceOf, products, type HeroDetail, type Product } from "./products";
 
-type BagItem = { product: Product; variant: string; quantity: number };
+type BagItem = { product: Product & { price: number }; variant: string; quantity: number };
 type Fit = { variant: string; quantity: number };
 
 const number = (value: number) => String(value).padStart(2, "0");
 
-function ProductImage({ product, hero = false, eager = false }: {
+function ProductImage({ product, hero = false }: {
   product: Product;
   hero?: boolean;
-  eager?: boolean;
 }) {
-  return (
+  const image = (
     <Image
-      src={product.localImage}
+      src={product.localImage ?? product.image}
       alt={hero ? product.alt : ""}
       fill
       unoptimized
-      loading={eager ? "eager" : "lazy"}
+      loading="lazy"
       fetchPriority={hero && product === products[0] ? "high" : undefined}
       draggable={false}
       onError={({ currentTarget }) => {
@@ -36,22 +36,24 @@ function ProductImage({ product, hero = false, eager = false }: {
       }}
     />
   );
+  return product.id === "pin" ? <span className="pin-shape">{image}</span> : image;
 }
 
 function DetailImage({ detail }: { detail: HeroDetail }) {
   if (!detail.frame) {
     return <Image src={"/hero/" + detail.asset + ".webp"} alt="" width={180} height={180}
-      draggable={false} unoptimized loading="eager" />;
+      draggable={false} unoptimized loading="lazy" />;
   }
   const [x, y, width, height] = detail.frame;
+  const sheet = detail.sheet ?? { src: "/hero/winter.png", width: 810, height: 455 };
   return (
     <div className="ice-window" style={{
       aspectRatio: width / height,
       clipPath: detail.mask ? `polygon(${detail.mask})` : undefined,
     }}>
-      <Image src="/hero/winter.png" alt="" width={1673} height={940} draggable={false}
-        unoptimized loading="eager" style={{
-          width: `${81000 / width}%`, left: `${-100 * x / width}%`, top: `${-100 * y / height}%`,
+      <Image src={sheet.src} alt="" width={sheet.width} height={sheet.height} draggable={false}
+        unoptimized loading="lazy" style={{
+          width: `${100 * sheet.width / width}%`, left: `${-100 * x / width}%`, top: `${-100 * y / height}%`,
         }} />
     </div>
   );
@@ -143,6 +145,7 @@ export default function Storefront() {
   }
 
   function addToBag(product: Product, { variant, quantity }: Fit) {
+    if (product.price === null) return;
     setBag((items) => {
       const existing = items.find((item) => item.product.id === product.id && item.variant === variant);
       return existing
@@ -156,7 +159,7 @@ export default function Storefront() {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
-      <main>
+      <main id="home" tabIndex={-1}>
       <KineticType><VideoHero navigation={
         <header className="site-header editorial-header">
           <Link className="wordmark editorial-wordmark" href="/home" onClick={(event) => {
@@ -183,8 +186,8 @@ export default function Storefront() {
           </div>
         </header>
       } /></KineticType>
-      <PreviousShow />
-      <div className="merch-track">
+      <ShowArchive />
+      <div className="merch-track" id="drops">
       <section className="hero" id="top" ref={hero} aria-label="Онцлох бүтээгдэхүүн" style={{
         "--accent": products[0].accent,
       } as CSSProperties}>
@@ -203,7 +206,7 @@ export default function Storefront() {
               <p className="index-label meta" data-reveal><span>{number(index + 1)}</span><i />{product.category}</p>
               <h2 className="product-name" data-reveal>{product.name}</h2>
               <p className="product-description" data-reveal>{product.description}</p>
-              <p className="product-price display" data-reveal>{priceOf(product.price)}</p>
+              <p className="product-price display" data-preview={product.price === null} data-reveal>{priceOf(product.price)}</p>
             </div>
           ))}
         </div>
@@ -248,7 +251,7 @@ export default function Storefront() {
               <div className="product-art" key={product.id} data-art={index} data-initial={index === 0} aria-hidden={selected !== index}>
                 <div className="product-float" style={{ "--art-size": product.size, height: product.height } as CSSProperties}>
                   <div className="parallax" data-depth="1">
-                    <ProductImage product={product} hero eager />
+                    <ProductImage product={product} hero />
                   </div>
                 </div>
               </div>
@@ -262,7 +265,7 @@ export default function Storefront() {
             <div className="thumbs flex">
               {products.map((product, index) => (
                 <button key={product.id} data-thumb={index} className="thumb" aria-label={`${product.name} үзэх`} aria-pressed={selected === index} onClick={() => selectIndex(index)}>
-                  <ProductImage product={product} eager />
+                  <ProductImage product={product} />
                 </button>
               ))}
             </div>
@@ -272,7 +275,7 @@ export default function Storefront() {
             <div className="slide-number" aria-hidden="true">
               {products.map((product, index) => <span key={product.id} data-count={index} data-initial={index === 0}>{number(index + 1)}</span>)}
             </div>
-            <div className="progress-track" role="progressbar" aria-label="Бүтээгдэхүүний дараалал" aria-valuemin={1} aria-valuemax={products.length} aria-valuenow={selected + 1}><span className="progress-fill" /></div>
+            <div className="progress-track" role="progressbar" aria-label="Бүтээгдэхүүний дараалал" aria-valuemin={1} aria-valuemax={products.length} aria-valuenow={selected + 1}><span className="progress-fill" style={{ transform: `scaleX(${1 / products.length})` }} /></div>
             <span>{number(products.length)}</span>
             <span className="drag-hint" {...drag}>Чирж үзэх</span>
           </div>
@@ -280,6 +283,12 @@ export default function Storefront() {
 
         <div className="buy-column">
           {products.map((product, index) => {
+            if (product.price === null) return (
+              <div className="slide-panel preview-note" key={product.id} data-buy={index} inert={selected !== index}>
+                <p className="meta" data-reveal>HAR MAF　 /　 {number(index + 1)}</p>
+                <p data-reveal>Үнэ болон худалдаанд гарах хугацаа одоогоор тодорхойгүй байна.</p>
+              </div>
+            );
             const fit = fits[index];
             return (
             <div className="slide-panel purchase" key={product.id} data-buy={index} data-initial={index === 0} inert={selected !== index}>
@@ -312,44 +321,11 @@ export default function Storefront() {
             );
           })}
         </div>
-        <a className="hero-jump meta" href="#drops">Шинэ коллекц <ArrowDown size={13} /></a>
       </section>
       </div>
-
-        <section className="drops section-padding" id="drops" aria-labelledby="drops-title">
-          <div className="section-heading flex items-end justify-between">
-            <h2 className="display" id="drops-title">Шинэ коллекц</h2>
-            <span className="meta">Анхны коллекц / {products.length} загвар</span>
-          </div>
-          <div className="drop-grid">
-            {products.map((product, index) => (
-              <a key={product.id} className="drop-product" href="#top" onClick={() => selectIndex(index)}>
-                <div className="drop-image">
-                  <span className="drop-category meta">{product.category}</span>
-                  <ProductImage product={product} />
-                  <span className="drop-arrow"><ArrowUpRight size={18} /></span>
-                </div>
-                <div className="drop-caption flex items-baseline justify-between">
-                  <h3 className="display">{product.name}</h3>
-                  <span>{priceOf(product.price)}</span>
-                </div>
-              </a>
-            ))}
-          </div>
-        </section>
-        <section className="brand section-padding" id="about" aria-labelledby="about-title">
-          <h2 className="display" id="about-title">HAR MAF<br />эмблем</h2>
-          <p>Манай анхны коллекцын сүлжмэл малгай, сул загварын худи, мөнгөлөг бөгжийг өнцөгт M эмблем нэгтгэдэг.</p>
-        </section>
       </main>
 
-      <footer className="site-footer section-padding">
-        <div className="footer-row flex items-center justify-between">
-          <span className="meta">© HAR MAF</span>
-          <a href="#top" className="meta flex items-center">Дээш буцах <ArrowUp size={14} /></a>
-        </div>
-        <div className="footer-wordmark display" aria-hidden="true">HAR MAF</div>
-      </footer>
+      <SiteFooter />
 
       <dialog className="bag-dialog" ref={dialog} aria-labelledby="bag-title">
         <div className="bag-head flex items-center justify-between">

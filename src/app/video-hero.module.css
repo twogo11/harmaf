@@ -164,4 +164,4 @@
 }
 
 .hero[data-moving] .brand img { animation: none; opacity: 1; }
-.media { opacity: var(--video-opacity, 1); }
+.hero[data-offscreen] .prompt span { animation-play-state: paused; }

@@ -38,10 +38,18 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
       letters: Array.from(word.querySelectorAll("span")),
       fields: panels.flatMap((panel) => Array.from(panel.querySelectorAll("[data-reveal]"))),
       layers: [atmosphere, art, word, count, ...panels, ...pieces.map((piece) => piece.element)],
-      ready: Promise.all(images.map(decode)),
+      ready: null as Promise<boolean[]> | null,
     };
   });
 
+  function prepare(slide: typeof slides[number]) {
+    if (!slide.ready) {
+      slide.images.forEach(image => { image.loading = "eager"; });
+      slide.ready = Promise.all(slide.images.map(decode));
+    }
+    return slide.ready;
+  }
+  let visible = false;
   let active = 0;
   let busy = false;
   let disposed = false;
@@ -95,7 +103,8 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
     idle.forEach((tweens, index) => {
       for (const tween of tweens) {
         if (motion.matches || index !== active) tween.pause(0);
-        else tween.play();
+        else if (visible) tween.play();
+        else tween.pause();
       }
     });
   }
@@ -148,7 +157,7 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
     const previous = active;
     for (const mover of movers[previous]) mover.move(0, 0);
     active = index;
-    const [, destination] = await Promise.all([from.ready, to.ready]);
+    const [, destination] = await Promise.all([prepare(from), prepare(to)]);
     if (disposed || ticket !== generation) return;
     if (!destination[0]) {
       // Keep the current product on screen if both local and remote sources failed.
@@ -246,6 +255,7 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
   }
 
   function onKey(event: KeyboardEvent) {
+    if (!visible) return;
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
     if (event.target !== document.body && !root.contains(event.target as Node)) return;
@@ -261,6 +271,17 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
   }
 
   syncIdle();
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    syncIdle();
+  });
+  observer.observe(root);
+  const preload = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    slides.forEach(prepare);
+    preload.disconnect();
+  }, { rootMargin: "100% 0px" });
+  preload.observe(root);
   motion.addEventListener("change", followSystem);
   document.addEventListener("keydown", onKey);
   return {
@@ -268,6 +289,8 @@ export function createHeroMotion(root: HTMLElement, onSelect: (index: number) =>
     selectIndex: (index: number) => void select({ index, direction: Math.sign(index - active) || 1 }),
     destroy() {
       disposed = true;
+      observer.disconnect();
+      preload.disconnect();
       master?.kill();
       movers.flat().forEach(mover => mover.destroy());
       motion.removeEventListener("change", followSystem);

@@ -42,7 +42,9 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
         (entries) => {
           const entry = entries[0];
           if (!entry) return;
-          if (entry.intersectionRatio >= 0.001) {
+          const visible = entry.intersectionRatio >= 0.001;
+          host.parentElement?.toggleAttribute("data-offscreen", !visible);
+          if (visible) {
             void video.play().catch(() => undefined);
           } else {
             video.pause();
@@ -66,7 +68,7 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
 
   return (
     <section data-video-hero className={styles.hero} aria-label="HAR MAF" data-ready={ready} data-reveal={showChrome}>
-      <div className={styles.media} ref={media} />
+      <div data-hero-media className={styles.media} ref={media} />
       <div className={styles.navigation}>{navigation}</div>
       <div data-brand className={styles.brand}>
         <Image src={liveLogo} width={736} height={745} loading="eager" unoptimized alt="HAR MAF" />

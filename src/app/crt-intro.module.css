@@ -1,22 +1,35 @@
-
-
 .intro {
   position: fixed;
   inset: 0;
   z-index: 2147483646;
-  background: #050505;
+  background: #000;
   overflow: hidden;
   touch-action: none;
   --glass: inset(11% 8.5% 14.5% round 9%);
+  --center: 48.25%;
+  --logo-top: 32%;
+  --subtitle: 49.6%;
+  --button: 61%;
+  --height: 7.3%;
 }
-.monitor, .signal {
+.monitor, .screen {
+  position: absolute;
+  inset: -.65% -2.45% -2.65%;
+}
+.picture, .raster, .terminal, .boost, .tear, .scan, .dim {
   position: absolute;
   inset: 0;
+}
+.picture {
   display: grid;
   grid-template-rows: 25.505% 6.376% 19.129% 19.129% 1fr;
   background: url(/crt.webp) center / 100% 100%;
+  pointer-events: none;
 }
-.top, .controls { position: relative; }
+.screen, .raster { clip-path: var(--glass); }
+.screen { background: #040405; }
+.raster { transform-origin: 50% var(--center); animation: luminance 6.7s linear infinite; }
+.top { position: relative; }
 .top i {
   position: absolute;
   left: 14.3%;
@@ -25,98 +38,178 @@
   height: 10%;
   background: #090909;
   opacity: 0;
-  animation: blink 1.8s steps(1) infinite;
+  animation: blink 2.15s ease-in-out infinite;
 }
-.controls button {
+.boost, .tear, .dim, .beam { pointer-events: none; opacity: 0; }
+.boost {
+  clip-path: inset(var(--logo-top) 22% calc(100% - var(--subtitle) + 1.4%) 22%);
+  mix-blend-mode: screen;
+}
+.tear {
+  clip-path: inset(calc(var(--logo-top) + 7%) 18% calc(90% - var(--logo-top)) 18%);
+  animation: slip 13.7s steps(1) infinite;
+}
+.dim {
+  background: linear-gradient(#050506 25%, transparent var(--logo-top), transparent var(--subtitle), #050506 68%);
+}
+.terminal {
+  text-align: center;
+  font: 600 clamp(11px, min(1.05vw, 1.8vh), 23px)/1.2 "Courier New", monospace;
+  color: #c1bdb6;
+  text-shadow: 0 0 4px #fffbec4a;
+}
+.terminal p, .terminal small, .terminal button {
   position: absolute;
   left: 50%;
-  top: 53%;
   translate: -50% -50%;
-  width: 27.1%;
-  height: 39%;
+  white-space: nowrap;
+}
+.terminal p { top: var(--subtitle); letter-spacing: .23em; }
+.terminal small {
+  top: calc(var(--button) + var(--height) / 2 + 3.2%);
+  font-size: .92em;
+  letter-spacing: .11em;
+  color: #aaa6a2;
+}
+.terminal button {
+  top: var(--button);
+  width: 26%;
+  height: var(--height);
+  color: #fa4741;
+  border: clamp(1px, .13vw, 3px) solid #d7302e;
   display: grid;
   place-items: center;
-  color: #ce3030;
-  border: max(2px, .22vw) solid #b12323;
-  transition: color 160ms, background-color 160ms, border-color 160ms;
+  box-shadow: inset 0 0 9px #ff221216, 0 0 6px #fe20141a;
+  transition: color .14s, background-color .14s, border-color .14s;
+  animation: pulse 4.6s ease-in-out -1.3s infinite;
 }
-.controls button::after {
+.terminal button::before { content: ""; position: absolute; inset: min(0px, 50% - 23px) 0; }
+.terminal button span { grid-area: 1 / 1; }
+.terminal button span:first-child { display: flex; align-items: end; gap: .55em; }
+.terminal svg { width: min(10.5vw, 24vh); filter: drop-shadow(0 0 3px #ff251e44); }
+.terminal button span:first-child::after {
   content: "";
-  position: absolute;
-  inset: min(0px, 50% - 23px) 0;
+  width: .75em;
+  height: .18em;
+  background: currentColor;
+  animation: cursor 1.16s steps(1) infinite;
 }
-.controls svg { width: min(11vw, 26vh); }
-.controls button:is(:hover,:focus-visible) {
-  color: #ff5750;
+.terminal button:is(:hover,:focus-visible,:active,:disabled) {
+  color: #ff6962;
   border-color: currentColor;
-  background: #c721211a;
+  background: #c7212124;
+  animation: none;
 }
-/* Expand the dark bands between the original artwork's horizontal slices. */
+.terminal button:focus-visible { outline: 2px solid #eee; outline-offset: 4px; }
+.terminal button:is(:active,:disabled) { background: #e5091438; border-color: #ff8980; }
+.scan, .band, .reflection { pointer-events: none; }
+.scan { background: repeating-linear-gradient(#0002 0 1px, transparent 1px 4px); }
+.band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 15%;
+  background: linear-gradient(transparent, #fff6e80a 55%, #0001 65%, transparent);
+  animation: roll 10.7s linear -2s infinite;
+}
+.reflection {
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(ellipse 57% 66% at 35% -8%, #fff0 42%, #fff1de09 73%, #fff1de02 74%, transparent 95%);
+}
+.beam {
+  position: absolute;
+  left: 11%;
+  width: 78%;
+  top: var(--center);
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, transparent, #ffc9ae 16%, #fffbec, #ffc9ae 84%, transparent);
+  box-shadow: 0 0 7px #ffe5dc99;
+}
+.intro[data-closing] :is(.raster, .tear, .band, .top i) { animation: none; }
+@keyframes blink { 0%, 42%, 100% { opacity: 0; } 60%, 82% { opacity: .8; } }
+@keyframes cursor { 55% { opacity: 0; } }
+@keyframes roll { from { transform: translateY(-100%); } to { transform: translateY(680%); } }
+@keyframes pulse { 50% { opacity: .84; } }
+@keyframes luminance { 0%, 45%, 68%, 100% { opacity: 1; } 32%, 64%, 89% { opacity: .965; } }
+@keyframes slip {
+  0%, 23%, 23.7%, 74%, 74.5%, 100% { opacity: 0; transform: none; }
+  23.1%, 74.15% { opacity: .9; transform: translateX(2px); }
+  23.45% { opacity: .8; transform: translateX(-1px); }
+}
+
+/* Keep the original frame slices and extend only the dark intervals. */
 @media (aspect-ratio < 5/4) {
-  .monitor, .signal {
-    background: none;
-    grid-template-rows: 19vw 1fr 12vw 1.8fr 23vw;
+  .intro {
+    --glass: inset(8vw 9% 11vw round 7%);
+    --center: calc(50% - 1.5vw);
+    --logo-top: calc(35.714% - .286vw);
+    --subtitle: calc(var(--logo-top) + 14vw + 1.5%);
+    --button: max(60%, calc(var(--subtitle) + 7% + 10px));
+    --height: clamp(44px, 5vw, 64px);
   }
-  :is(.monitor, .signal) > div { background-image: url(/crt.webp); }
+  .picture { background: none; grid-template-rows: 19vw 1fr 12vw 1.8fr 23vw; }
+  .picture > div { background-image: url(/crt.webp); }
   .top { background-size: 100% 392.083%; }
   .gap { background-size: 100% 1568.333%; background-position: center 27.242%; }
   .title { background-size: 100% 522.778%; background-position: center 39.422%; }
   .controls { background-size: 100% 522.778%; background-position: center 63.075%; }
   .bottom { background-size: 100% 334.875%; background-position: bottom; }
-  .controls button { width: clamp(27.1%, 210px, 61%); height: clamp(44px, 5vw, 64px); }
-  .controls svg { width: 51%; }
-  .intro { --glass: inset(8vw 9% 11vw round 7%); }
+  .terminal button { width: clamp(190px, 40vw, 61%); }
+  .terminal svg { width: clamp(90px, 18vw, 155px); }
+  .terminal p { letter-spacing: .13em; }
+  .terminal small { top: calc(var(--button) + var(--height) / 2 + 21px); }
+  .tear { clip-path: inset(calc(var(--logo-top) + 5vw) 18% calc(100% - var(--logo-top) - 7vw) 18%); }
 }
-
-/* Both layers share the same crop. Only the glass carries a moving signal. */
-.monitor, .screen {
-  position: absolute;
-  inset: -.65% -2.45% -2.65%;
+@media (max-width: 520px) and (orientation: portrait) {
+  .intro { --button: 57%; --subtitle: calc(var(--logo-top) + 17vw + 1.4%); }
+  .monitor, .screen { inset: 0 -2.45% -1vw; }
+  /* Magnify the original lettering without scaling the bezel or corner marks. */
+  .title, .bottom { position: relative; }
+  .title::after, .bottom::after, .top::after, .top::before {
+    content: "";
+    position: absolute;
+    background-image: url(/crt.webp);
+  }
+  .title::after {
+    inset: 0 23%;
+    background-size: 185.185% 522.778%;
+    background-position: center 39.422%;
+    transform: scale(1.29);
+  }
+  .boost { clip-path: inset(calc(var(--logo-top) - 1vw) 14% calc(100% - var(--logo-top) - 13vw) 14%); }
+  .bottom::after {
+    inset: 9% 41% 63%;
+    background-size: 555.556% 1195.98%;
+    background-position: center 79.47%;
+    transform: scale(1.65);
+  }
+  .top::after {
+    right: 13.3%;
+    width: 22%;
+    height: 14%;
+    top: 76%;
+    background-size: 454.545% 2800.59%;
+    background-position: 82.95% 20.1%;
+    transform-origin: right;
+    transform: scale(1.53);
+  }
+  .top::before {
+    left: 14.3%;
+    width: 6.4%;
+    height: 14%;
+    top: 77%;
+    background-size: 1562.5% 2800.59%;
+    background-position: 15.28% 20.37%;
+    transform-origin: left;
+    transform: scale(1.58);
+  }
+  .top i { width: 2.5%; height: 15%; top: 78%; }
+  .terminal { font-size: clamp(11px, 3vw, 14px); }
+  .terminal button { width: 60%; }
 }
-.screen {
-  clip-path: var(--glass);
-  background: #050505;
-}
-.signal { animation: jitter 8.3s steps(1) infinite; }
-.screen::before, .screen::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-.screen::after {
-  background: repeating-linear-gradient(#0004 0 1px, transparent 1px 4px), #ffffff05;
-  animation: scan 1.45s linear infinite, flicker 1.37s linear infinite;
-}
-.screen::before {
-  height: 17%;
-  background: linear-gradient(transparent, #fff6e809 55%, #0001 64%, transparent);
-  animation: roll 9s linear infinite;
-}
-.intro[data-closing="true"] { animation: reveal 700ms both; }
-.intro[data-closing="true"] .signal { animation: collapse 700ms both; }
-@keyframes blink { 66% { opacity: .88; } }
-@keyframes scan { to { transform: translateY(4px); } }
-@keyframes roll { from { transform: translateY(-60%); } to { transform: translateY(550%); } }
-@keyframes jitter {
-  0%, 33%, 81% { transform: none; }
-  32%, 80.5% { transform: translateX(1px); }
-  32.6% { transform: translateX(-1px); }
-}
-@keyframes flicker {
-  0%, 44%, 66%, 100% { opacity: .88; }
-  9%, 39%, 74% { opacity: .65; }
-  12%, 50%, 93% { opacity: 1; }
-}
-@keyframes collapse {
-  42% { transform: scale(1,.004); }
-  63%,100% { transform: scale(.001,.004); opacity: 0; }
-}
-@keyframes reveal { 46% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .top i, .screen::before, .screen::after, .signal, .intro[data-closing="true"] .signal { animation: none; }
-  .screen::before { display: none; }
-  .intro[data-closing="true"] { animation-duration: 100ms; }
+  .intro *, .intro *::after { animation: none !important; transition: none !important; }
+  .band { display: none; }
 }
-
+.intro[data-fading] { opacity: 0; transition: opacity .23s ease-in-out; }
