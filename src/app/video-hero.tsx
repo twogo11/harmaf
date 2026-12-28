@@ -1,5 +1,6 @@
 "use client";
 
+import { liveLogo } from "./live-events";
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { preloadHeroVideo } from "./hero-video";
@@ -41,13 +42,13 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
         (entries) => {
           const entry = entries[0];
           if (!entry) return;
-          if (entry.isIntersecting) {
+          if (entry.intersectionRatio >= 0.001) {
             void video.play().catch(() => undefined);
           } else {
             video.pause();
           }
         },
-        { threshold: 0 },
+        { threshold: 0.001 },
       );
       observer.observe(video);
     }
@@ -64,11 +65,11 @@ export default function VideoHero({ navigation }: { navigation: ReactNode }) {
   }, []);
 
   return (
-    <section className={styles.hero} aria-label="HAR MAF" data-ready={ready} data-reveal={showChrome}>
+    <section data-video-hero className={styles.hero} aria-label="HAR MAF" data-ready={ready} data-reveal={showChrome}>
       <div className={styles.media} ref={media} />
       <div className={styles.navigation}>{navigation}</div>
-      <div className={styles.brand}>
-        <Image src="/hero/har-maf.webp" width={58} height={36} unoptimized alt="HAR MAF" />
+      <div data-brand className={styles.brand}>
+        <Image src={liveLogo} width={736} height={745} loading="eager" unoptimized alt="HAR MAF" />
       </div>
       <div className={styles.intro} id="works">
         <h2>БИДНИЙ ТУХАЙ</h2>

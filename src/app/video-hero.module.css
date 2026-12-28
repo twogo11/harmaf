@@ -3,10 +3,10 @@
   display: grid;
   place-items: center;
   height: 100svh;
-  overflow: clip;
+
   isolation: isolate;
   background: #000;
-  view-timeline-name: --video-hero;
+  overflow: visible;
 }
 .media, .media video {
   position: absolute;
@@ -14,7 +14,7 @@
   width: 100%;
   height: 100%;
 }
-.media { z-index: 0; }
+.media { z-index: 0; overflow: clip; }
 .media video { object-fit: cover; opacity: 0; transition: opacity .8s ease-out; }
 /* Tall viewports already crop the right edge. Wider ones crop from the bottom. */
 @media (min-aspect-ratio: 27/20) {
@@ -27,6 +27,8 @@
 .brand { position: relative; z-index: 1; }
 .brand img {
   width: clamp(150px, 27vw, 405px);
+  aspect-ratio: 58 / 36;
+  object-fit: cover;
   height: auto;
   opacity: 0;
 }
@@ -43,18 +45,6 @@
 .prompt span { display: block; margin-top: .25rem; }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes logo-in { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
-@keyframes drift { to { transform: translateY(13%); } }
-@keyframes fade-away { to { opacity: 0; } }
-
-@supports (animation-timeline: view()) {
-  .media { animation: drift linear both; }
-  .brand { animation: fade-away linear both; }
-  .media, .brand {
-    animation-timeline: --video-hero;
-    animation-range: exit 0% exit 100%;
-  }
-  .brand { animation-range: exit 0% exit 55%; }
-}
 .hero[data-ready="true"] video { opacity: 1; }
 .navigation {
   position: absolute;
@@ -172,3 +162,6 @@
 @media (prefers-reduced-motion: reduce) {
   .hero[data-reveal="true"] :is(.intro h2, .intro p, .members h2, .members li) { animation: none; }
 }
+
+.hero[data-moving] .brand img { animation: none; opacity: 1; }
+.media { opacity: var(--video-opacity, 1); }

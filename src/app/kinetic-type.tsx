@@ -2,61 +2,31 @@
 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { artwork, artworkUrl } from "./artist-artwork";
+import { artists, type Artist } from "./artists";
+import { UpcomingShows } from "./live-shows";
 import { previewMotion } from "./motion-preference";
 import styles from "./kinetic-type.module.css";
 
-const LETTERS = ["H", "A", "R", "M", "A", "F"] as const;
-const FIRST_COLUMN = -13;
-const LAST_COLUMN = 19;
-const COLUMNS = Array.from({ length: LAST_COLUMN - FIRST_COLUMN + 1 }, (_, i) => FIRST_COLUMN + i);
-
-/** Monotone cubic Hermite interpolation through (t, value) control points. */
-function curve(t: number, points: readonly (readonly [number, number])[]): number {
-  const x = Math.max(0, Math.min(1, t));
-  const n = points.length;
-  const h: number[] = [];
-  const slope: number[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    h[i] = points[i + 1][0] - points[i][0];
-    slope[i] = (points[i + 1][1] - points[i][1]) / h[i];
-  }
-  const tangent: number[] = new Array(n);
-  tangent[0] = slope[0];
-  tangent[n - 1] = slope[n - 2];
-  for (let i = 1; i < n - 1; i++) {
-    if (slope[i - 1] * slope[i] <= 0) {
-      tangent[i] = 0;
-    } else {
-      const w1 = 2 * h[i] + h[i - 1];
-      const w2 = h[i] + 2 * h[i - 1];
-      tangent[i] = (w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i]);
-    }
-  }
-  let k = 0;
-  while (k < n - 2 && x > points[k + 1][0]) k++;
-  const u = (x - points[k][0]) / h[k];
-  const u2 = u * u;
-  const u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * points[k][1]
-    + (u3 - 2 * u2 + u) * h[k] * tangent[k]
-    + (-2 * u3 + 3 * u2) * points[k + 1][1]
-    + (u3 - u2) * h[k] * tangent[k + 1];
-}
-
-const EXPAND_WIDTH = [[0, 0], [0.18, 0.10], [0.55, 0.20], [0.80, 0.45], [0.94, 1], [1, 1]] as const;
-const EXPAND_HEIGHT = [[0, 0], [0.25, 0.25], [0.60, 0.72], [0.90, 1], [1, 1]] as const;
-const EXPAND_SPACING = [[0, 0], [0.18, 0.20], [0.64, 0.40], [0.90, 0.85], [1, 1]] as const;
-const EXPAND_REVEAL = [[0, 0], [0.25, 0.06], [0.64, 0.55], [0.90, 0.95], [1, 1]] as const;
-const SHRINK_WIDTH = [[0, 0], [0.20, 0.45], [0.55, 0.82], [1, 1]] as const;
-const SHRINK_HEIGHT = [[0, 0], [0.30, 0.50], [0.75, 0.90], [1, 1]] as const;
-const SHRINK_SPACING = [[0, 0], [0.35, 0.45], [0.75, 0.85], [1, 1]] as const;
-const SHRINK_REVEAL = [[0, 0], [0.35, 0.35], [0.75, 0.92], [1, 1]] as const;
-const DISTORTION_IN = [[0, 0], [0.45, 0.45], [1, 1]] as const;
-const DISTORTION_OUT = [[0, 0], [1, 1]] as const;
-
+const timing = { screens: 9.5, handoff: .7, land: .12, wall: .20, exit: .90 };
+const sequence: [Artist["slug"], string][] = [
+  ["168", "168"], ["bekatrina", "BEK"], ["cozyslashclot", "COZY"],
+  ["290", "290"], ["nma", "NMA"], ["xomboo", "XOMBOO"], ["cili", "CILI"],
+  ["baatarfly", "BAATARFLY"], ["mergen", "MERGEN"], ["hxsoyvm", "HYSOM"],
+];
+// Signed viewport-height fractions for each portrait's incoming position.
+const elevations = [-.15, .13, -.17, .14, -.12, .17, -.14, .16, -.16, .13];
+const portraits = sequence.map(([slug, name]) => ({
+  name, image: artists.find(a => a.slug === slug)!.image, assets: artwork[slug] ?? [],
+}));
+const LETTERS = ["H", "A", "R", "M", "A", "F"];
+const COLUMNS = Array.from({ length: 46 }, (_, i) => i - 16);
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+function smooth(value: number) {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * Scroll-linked horizontal travel with a smooth ramp into and out of a constant
@@ -78,238 +48,280 @@ function travelFraction(p: number, start: number, end: number): number {
   return (area - remaining) / area;
 }
 
-type Metrics = {
-  vw: number;
-  vh: number;
-  capW: number;
-  capH: number;
-  capInsetX: number;
-  capInsetY: number;
-  pitch: number;
-  deltaTheta: number;
-  radius: number;
-  perspective: number;
-  travelCols: number;
-  growth: number;
-  letterScales: number[];
-  visibleColumns: number;
-};
-
-type ColumnRef = { el: HTMLDivElement; visible: boolean };
-
-export default function KineticType() {
-  const stage = useRef<HTMLElement>(null);
-  const capsule = useRef<HTMLDivElement>(null);
-  const columnRefs = useRef<(ColumnRef | null)[]>([]);
+export default function KineticType({ children }: { children: ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const root = stage.current!;
-    const cap = capsule.current!;
+    const root = track.current!;
+    const stage = root.querySelector<HTMLElement>("[data-stage]")!;
+    const hero = root.querySelector<HTMLElement>("[data-video-hero]")!;
+    const logo = hero.querySelector<HTMLElement>("[data-brand]")!;
+    const live = stage.querySelector<HTMLElement>("[data-live]")!;
+    const field = stage.querySelector<HTMLElement>("[data-field]")!;
+    const footage = live.querySelector<HTMLElement>("[data-footage]")!;
+    const headline = live.querySelector<HTMLElement>("[data-headline]")!;
+    const status = live.querySelector<HTMLElement>("[data-status]")!;
+    const location = live.querySelector<HTMLElement>("[data-location]")!;
+    const columns = Array.from(root.querySelectorAll<HTMLElement>("[data-column]"));
+    const images = Array.from(root.querySelectorAll<HTMLImageElement>("[data-portrait]"));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>("[data-card]"));
+    const fronts = cards.map(card => card.querySelector("figure")!);
+    const backs = cards.map(card => card.querySelector<HTMLElement>("[data-artwork]"));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches && !previewMotion;
-    if (reduced) return;
+    if (reduced) {
+      root.dataset.static = "";
+      images.forEach((img, i) => {
+        cards[i].hidden = false;
+        img.loading = "lazy";
+        img.src = portraits[i].image;
+      });
+      return;
+    }
 
     gsap.registerPlugin(ScrollTrigger);
-
-    // Phase 01 layout is static (no images, no dynamic content), so trigger
-    // positions never change after the initial measurement. Disable ScrollTrigger's
-    // auto-refresh listeners (resize/visibilitychange) which trigger redundant
-    // layout reads during scrolling. This was the primary source of main-thread
-    // long tasks. We explicitly call ScrollTrigger.refresh() on resize and font
-    // load instead.
+    const sleeves = cards.map((card, i) =>
+      Array.from(card.querySelectorAll<HTMLElement>("[data-sleeve]"), (el, j) => ({
+        el, lag: 1 - portraits[i].assets[j].depth,
+      }))
+    );
+    const visibility = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.toggleAttribute("data-floating", entry.isIntersecting);
+      }
+    });
+    sleeves.forEach(group => group.forEach(({ el }) => visibility.observe(el)));
+    // Only refresh on explicit resize. All gallery slots have fixed geometry.
     ScrollTrigger.config({ autoRefreshEvents: "none" });
-
-    let metrics: Metrics | null = null;
-    let progress = 0;
     let disposed = false;
 
     function measure() {
-      const vw = root.clientWidth || window.innerWidth;
-      const vh = root.clientHeight || window.innerHeight;
+      const vw = stage.clientWidth;
+      const vh = stage.clientHeight;
       const mobile = vw < 680;
-      const tablet = vw < 1000;
-
-      const capW = mobile ? Math.max(0.28 * vw, 96) : Math.max(0.13 * vw, 120);
-      const capH = 0.82 * vh;
-      const capInsetX = (vw - capW) / 2;
-      const capInsetY = (vh - capH) / 2;
-
-      const pitch = mobile ? 0.27 * vw : tablet ? 0.145 * vw : 0.095 * vw;
-      const deltaTheta = mobile ? 0.15 : tablet ? 0.105 : 0.072;
-      const radius = pitch / deltaTheta;
+      // Halve both intervals to keep the same cylinder radius and travel.
+      const pitch = vw * (mobile ? .27 : vw < 1000 ? .145 : .095) / 2;
+      const delta = (mobile ? .08 : vw < 1000 ? .105 : .072) / 2;
+      const radius = pitch / delta;
       const perspective = 1.25 * radius;
-      const travelCols = mobile ? 4 : tablet ? 5 : 6;
-
-      // Calibrate the display face against real glyph metrics for optical alignment.
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      let capRatio = 0.8;
-      let advances = [0.485, 0.478, 0.477, 0.745, 0.478, 0.406];
-      if (ctx) {
-        ctx.font = '900 100px "Big Shoulders Display"';
-        const h = ctx.measureText("H");
-        const measuredCap = h.actualBoundingBoxAscent + h.actualBoundingBoxDescent;
-        if (measuredCap > 0) capRatio = measuredCap / 100;
-        advances = LETTERS.map(letter => ctx.measureText(letter).width / 100);
-      }
-
-      const initialTypeH = 0.86 * capH;
-      const linePitch = initialTypeH / LETTERS.length;
-      const capTarget = linePitch * 0.94;
-      const fontSize = capTarget / capRatio;
-      const lineRatio = linePitch / fontSize;
-      const colW = capTarget * 0.66;
-      const letterScales = advances.map(advance => colW / (advance * fontSize));
-      const growth = (0.94 * vh) / initialTypeH;
-
-      root.style.setProperty("--type-font-size", `${fontSize.toFixed(2)}px`);
-      root.style.setProperty("--type-line", lineRatio.toFixed(4));
-      root.style.setProperty("--col-w", `${colW.toFixed(2)}px`);
-      root.style.setProperty("--perspective", `${perspective.toFixed(1)}px`);
-      LETTERS.forEach((_, i) => root.style.setProperty(`--sx-${i}`, letterScales[i].toFixed(4)));
-
-      metrics = {
-        vw, vh, capW, capH, capInsetX, capInsetY, pitch, deltaTheta,
-        radius, perspective, travelCols, growth, letterScales,
-        visibleColumns: Math.ceil(0.68 / deltaTheta) + 2,
+      const line = vh * .82 * .86 / LETTERS.length;
+      const width = Math.min(line * .94 * .66 / 2, pitch * .65);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = '900 100px "Big Shoulders Display"';
+      const h = ctx.measureText("H");
+      const fontSize = line * 94 / (h.actualBoundingBoxAscent + h.actualBoundingBoxDescent || 80);
+      stage.style.setProperty("--type-font-size", fontSize + "px");
+      stage.style.setProperty("--type-line", line + "px");
+      stage.style.setProperty("--col-w", width + "px");
+      stage.style.setProperty("--perspective", perspective + "px");
+      LETTERS.forEach((letter, i) => {
+        stage.style.setProperty("--sx-" + i, String(width * 100 / (ctx.measureText(letter).width * fontSize)));
+      });
+      return {
+        vw, vh, mobile, pitch, delta, radius, perspective, line, width,
+        heroHeight: hero.offsetHeight, logoWidth: logo.offsetWidth,
+        startX: logo.offsetLeft + logo.offsetWidth / 2,
+        startY: logo.offsetTop + logo.offsetHeight / 2,
+        travel: mobile ? 8 : 12, limit: Math.ceil(.65 * vw / pitch) + 1,
       };
     }
 
-    function render(p: number) {
-      progress = p;
-      const m = metrics;
-      if (!m) return;
-
-      const expand = clamp01((p - 0.08) / 0.22);
-      const shrink = clamp01((p - 0.78) / 0.16);
-      const widthFactor = p < 0.78 ? curve(expand, EXPAND_WIDTH) : 1 - curve(shrink, SHRINK_WIDTH);
-      const heightFactor = p < 0.78 ? curve(expand, EXPAND_HEIGHT) : 1 - curve(shrink, SHRINK_HEIGHT);
-      const spacing = p < 0.78 ? curve(expand, EXPAND_SPACING) : 1 - curve(shrink, SHRINK_SPACING);
-      const reveal = p < 0.78 ? curve(expand, EXPAND_REVEAL) : 1 - curve(shrink, SHRINK_REVEAL);
-      const distortion = p < 0.72
-        ? curve(clamp01((p - 0.16) / 0.18), DISTORTION_IN)
-        : 1 - curve(clamp01((p - 0.72) / 0.14), DISTORTION_OUT);
-
-      const currentW = lerp(m.capW, m.vw * 1.16, widthFactor);
-      const currentH = lerp(m.capH, m.vh * 1.16, heightFactor);
-      const insetX = (m.vw - currentW) / 2;
-      const insetY = (m.vh - currentH) / 2;
-      const corner = Math.min(
-        currentW / 2, currentH / 2,
-        0.14 * m.vw * Math.pow(1 - widthFactor, 1.8),
-      );
-      cap.style.clipPath = `inset(${insetY.toFixed(2)}px ${insetX.toFixed(2)}px round ${corner.toFixed(2)}px)`;
-
-      const offset = -m.travelCols * travelFraction(p, 0.26, 0.78);
-      const growth = 1 + (m.growth - 1) * spacing;
-      const duplicateCompression = 0.04 + 0.96 * reveal;
-      const duplicateOpacity = reveal < 0.06 ? reveal / 0.06 : 1;
-      const spreadFlat = spacing * (1 - distortion);
-      const spreadCyl = spacing * distortion;
-
-      for (let idx = 0; idx < COLUMNS.length; idx++) {
-        const ref = columnRefs.current[idx];
-        if (!ref) continue;
-        const s = COLUMNS[idx] + offset;
-        const isCenter = Math.abs(s) < 0.5;
-        const visible = Math.abs(s) <= m.visibleColumns;
-        if (visible !== ref.visible) {
-          ref.el.style.visibility = visible ? "visible" : "hidden";
-          ref.visible = visible;
-        }
-        if (!visible) continue;
-
-        const angle = s * m.deltaTheta * spreadCyl;
-        const worldX = m.radius * Math.sin(angle) + s * m.pitch * spreadFlat;
-        const z = -m.radius * (1 - Math.cos(angle));
-        const scaleX = growth * (isCenter ? 1 : duplicateCompression);
-        const opacity = isCenter ? 1 : duplicateOpacity;
-
-        ref.el.style.opacity = opacity.toFixed(3);
-        ref.el.style.transform = `translate3d(${worldX.toFixed(2)}px, -50%, ${z.toFixed(2)}px) rotateY(${(angle * 57.29578).toFixed(2)}deg) scale(${scaleX.toFixed(4)}, ${growth.toFixed(4)})`;
+    let m = measure();
+    let progress = 0;
+    // Start with two portraits, then fill the queue as soon as scrolling begins.
+    // Prioritize the focal area when a visitor jumps directly into the sequence.
+    const slot = (timing.exit - timing.wall) / portraits.length;
+    let pending = 0;
+    function prepare() {
+      if (disposed) return;
+      const focus = (progress - timing.wall) / slot - .5;
+      while (pending < 2) {
+        let next = -1;
+        images.forEach((img, i) => {
+          if (img.hasAttribute("src") || (!progress && i >= 2)) return;
+          if (next < 0 || Math.abs(i - focus) < Math.abs(next - focus)) next = i;
+        });
+        if (next < 0) return;
+        const img = images[next];
+        pending++;
+        img.src = portraits[next].image;
+        void img.decode().catch(() => {}).finally(() => {
+          pending--;
+          prepare();
+        });
       }
     }
 
-    measure();
-    render(0);
-
-    const state = { p: 0 };
-    const context = gsap.context(() => {
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: root,
-          start: "top top",
-          end: () => `+=${Math.round(window.innerHeight * (window.innerWidth < 680 ? 3 : 4))}`,
-          pin: true,
-          pinSpacing: true,
-          scrub: 0.9,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
+    function render(value: number) {
+      progress = value;
+      // Keep all artist cues on the original 950svh, then hand off the same logo.
+      const screens = value * (timing.screens + timing.handoff);
+      const p = clamp01(screens / timing.screens);
+      const t = clamp01((screens - timing.screens) / timing.handoff);
+      const centerLogo = smooth(t / .52);
+      if (t > 0 || live.style.visibility === "visible") {
+        live.style.visibility = t > 0 ? "visible" : "hidden";
+        field.style.opacity = String(1 - smooth(t / .38));
+        footage.style.opacity = String(smooth((t - .12) / .64));
+        const title = smooth((t - .48) / .4);
+        headline.style.opacity = String(title);
+        headline.style.transform = "translateY(" + (1 - title) * 32 + "px)";
+        status.style.opacity = location.style.opacity = String(smooth((t - .68) / .32));
+      }
+      const { land, wall, exit } = timing;
+      const transfer = smooth(p / land);
+      const lift = m.heroHeight * smooth(p / (land * .78));
+      hero.style.setProperty("--video-opacity", String(1 - smooth(p / (land * .74))));
+      hero.style.transform = `translateY(${-lift}px)`;
+      if (p > 0 && !hero.hasAttribute("data-moving")) hero.setAttribute("data-moving", "");
+      const spread = smooth((p - land * .36) / (wall - land * .36)) * (1 - smooth((p - exit) / (1 - exit)));
+      const reveal = smooth((p / land - .78) / .22);
+      const offset = m.travel * travelFraction(p, land, exit);
+      const growth = 1 + (.94 / (.82 * .86) - 1) * spread;
+      const markWidth = 2 * m.width * growth * 1.3 * 282 / 277;
+      // After the wall travels, a different column returns to center.
+      const landingColumn = p < exit ? 0 : m.travel;
+      const glyphMix = p < exit
+        ? smooth((p - land) / (wall - land))
+        : smooth((1 - p) / (1 - exit));
+      columns.forEach((el, i) => {
+        const s = COLUMNS[i] - offset;
+        const distance = Math.abs(s);
+        const center = distance < .5;
+        const alpha = center ? reveal : smooth((spread * (m.limit + 1) - distance + .65) / 1.5);
+        const visible = distance <= m.limit && alpha > 0;
+        if (el.hidden === visible) el.hidden = !visible;
+        const angle = s * m.delta * spread;
+        // Leave room for the central glyph as its neighbors unfold.
+        const gap = Math.max(0, m.width * growth * .72 - m.pitch * spread);
+        const x = m.radius * Math.sin(angle) + Math.sign(s) * gap;
+        const z = -m.radius * (1 - Math.cos(angle));
+        const sx = growth * (center ? 1 : spread);
+        if (visible) {
+          el.style.opacity = String(alpha);
+          el.style.transform = `translate3d(${x}px,-50%,${z}px) rotateY(${angle}rad) scale(${sx},${growth})`;
+          if (COLUMNS[i] === 0 || COLUMNS[i] === m.travel) {
+            el.style.setProperty("--m-opacity", String(COLUMNS[i] === landingColumn ? glyphMix : 1));
+          }
+        }
+        if (COLUMNS[i] !== landingColumn) return;
+        const projection = m.perspective / (m.perspective - z);
+        const dx = (m.vw / 2 + x * projection - m.startX) * transfer;
+        const dy = (m.vh / 2 + m.line * growth * projection * (1 - centerLogo) / 2 - m.startY) * transfer;
+        const scale = 1 + (markWidth * (1 + .45 * centerLogo) * projection / m.logoWidth - 1) * transfer;
+        logo.style.transform = `translate3d(${dx}px,${lift + dy}px,0) rotateY(${angle}rad) scale(${scale})`;
+        logo.style.opacity = String((1 - glyphMix) * (1 - smooth((t - .4) / .23)));
+        logo.style.visibility = glyphMix === 1 ? "hidden" : "visible";
       });
-      timeline
-        .addLabel("initial", 0)
-        .addLabel("expand", 0.08)
-        .addLabel("multiply", 0.20)
-        .addLabel("cylindrical", 0.30)
-        .addLabel("align", 0.72)
-        .addLabel("contract", 0.78)
-        .addLabel("restored", 0.94)
-        .to(state, {
-          p: 1,
-          duration: 1,
-          ease: "none",
-          onUpdate: () => render(state.p),
-        }, 0);
-    }, root);
 
-    const refresh = () => {
-      measure();
-      render(progress);
-      ScrollTrigger.refresh();
+      if (pending < 2 && !images.every(img => img.hasAttribute("src"))) prepare();
+      const position = (p - wall) / slot - .5 - smooth((wall - p) / .035);
+      cards.forEach((card, i) => {
+        const d = i - position;
+        const active = Math.abs(d) < 1.65;
+        if (card.hidden === active) card.hidden = !active;
+        if (!active) return;
+        const travel = d - .095 * Math.sin(2 * Math.PI * d);
+        const depth = smooth(Math.abs(travel));
+        const x = travel * m.vw * (m.mobile ? .68 : .445);
+        const y = m.vh * elevations[i] * depth * (travel < 0 ? -.85 : 1);
+        const rotation = m.mobile ? 0 : -7 * Math.sign(travel) * depth;
+        for (const { el, lag } of sleeves[i]) {
+          // Local counter-travel stays bounded at the edges of the stage.
+          const offset = Math.max(-m.vw * .32, Math.min(m.vw * .32, x));
+          el.style.transform = `translate3d(${-offset * lag * (m.mobile ? .65 : 1)}px,${-y * lag}px,0)`;
+          el.style.opacity = String(1 - smooth((Math.abs(travel) - .48) / .52));
+        }
+        // Share a camera and transform, but keep every sleeve below every portrait.
+        const transform = `translate(-50%, -50%) perspective(1600px) translate3d(${x}px,${y}px,0) rotateY(${rotation}deg) scale(${1 - .25 * depth})`;
+        fronts[i].style.zIndex = String(1 + Math.round(100 * (1 - depth)));
+        fronts[i].style.transform = transform;
+        const back = backs[i];
+        if (back) back.style.transform = transform;
+      });
+    }
+
+    render(0);
+    const trigger = ScrollTrigger.create({
+      trigger: root, start: "top top", end: () => "+=" + (root.offsetHeight - stage.offsetHeight),
+      onUpdate: self => render(self.progress),
+      onRefresh: self => render(self.progress),
+    });
+    let frame = 0;
+    const resize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        m = measure();
+        ScrollTrigger.refresh();
+        render(progress);
+      });
     };
-    let resizeFrame = 0;
-    const onResize = () => {
-      window.cancelAnimationFrame(resizeFrame);
-      resizeFrame = window.requestAnimationFrame(refresh);
-    };
-    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("resize", resize, { passive: true });
     document.fonts.ready.then(() => {
       if (disposed) return;
-      measure();
+      m = measure();
       render(progress);
     });
-
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(resizeFrame);
-      window.removeEventListener("resize", onResize);
-      context.revert();
-      columnRefs.current = [];
+      visibility.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      trigger.kill();
     };
   }, []);
 
   return (
-    <section className={styles.stage} id="artists" ref={stage} aria-label="HAR MAF">
-      <div className={styles.capsule} ref={capsule}>
-        <div className={styles.field}>
-          {COLUMNS.map((columnIndex, index) => (
-            <div
-              key={columnIndex}
-              data-column={columnIndex}
-              className={styles.column}
-              ref={el => {
-                columnRefs.current[index] = el ? { el, visible: true } : null;
-              }}
-              aria-hidden="true"
-            >
+    <div ref={track} className={styles.track} style={{ height: `${100 * (1 + timing.screens + timing.handoff)}svh` }}>
+      <div id="artists" className={styles.anchor} style={{ top: `${100 * timing.screens * timing.wall}svh` }} />
+      <div id="shows" className={styles.showsAnchor} />
+      <div data-live-range className={styles.showsAnchor} style={{ height: `${100 * timing.handoff}svh` }} />
+      <section data-stage className={styles.stage} aria-label="HAR MAF">
+        {children}
+        <div data-field className={styles.field} aria-hidden="true">
+          {COLUMNS.map(column => (
+            <div key={column} data-column={column} className={styles.column} hidden>
               {LETTERS.map((letter, i) => (
-                <span className={styles.letter} data-i={i} key={i}>{letter}</span>
+                <span className={styles.letter} data-i={i} key={i}>
+                  {letter}
+                </span>
               ))}
             </div>
           ))}
         </div>
-        <div className={styles.galleryLayer} aria-hidden="true" />
-      </div>
-    </section>
+        <div className={styles.galleryLayer}>
+          {portraits.map(({ name, assets }, i) => (
+            <div key={name} data-card className={styles.card} hidden>
+              {assets.length > 0 && <div data-artwork className={styles.artwork} aria-hidden="true">
+                {assets.map(asset => (
+                  <div key={asset.path} data-sleeve={asset.type} className={styles.sleeve}
+                    style={{
+                      left: `${asset.x}%`, "--anchor-y": `${asset.y}%`, width: `${asset.scale}%`,
+                      rotate: `${asset.rotation}deg`,
+                      "--drift": asset.intensity,
+                      "--period": `${asset.period}s`,
+                      "--delay": `${-asset.period * asset.phase}s`,
+                    } as CSSProperties}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img alt="" loading="lazy" decoding="async"
+                      src={artworkUrl(asset.path, 320)}
+                      srcSet={[160, 240, 320, 480, 640].map(w => `${artworkUrl(asset.path, w)} ${w}w`).join(", ")}
+                      sizes="(max-width: 679px) 19vw, min(20vw, 27svh)" />
+                  </div>
+                ))}
+              </div>}
+              <figure>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img data-portrait alt={name} decoding="async" />
+                <figcaption>
+                  <span>{name}</span>
+                  <span>{String(i + 1).padStart(2, "0")} / {portraits.length}</span>
+                </figcaption>
+              </figure>
+            </div>
+          ))}
+        </div>
+        <UpcomingShows />
+      </section>
+    </div>
   );
 }

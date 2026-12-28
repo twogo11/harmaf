@@ -1,0 +1,129 @@
+.upcoming {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 5svh var(--gutter) 9svh;
+  background: #000;
+  color: #fafafa;
+  visibility: hidden;
+}
+.footage, .footage video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.footage img { object-fit: cover; }
+.footage { opacity: 0; }
+.footage video { opacity: 0; transition: opacity .4s ease; }
+.footage::after { content: ""; position: absolute; inset: 0; background: #0007; }
+.headline, .status { position: relative; }
+.label, .location, .kicker, .actions {
+  font-size: clamp(10px, .8vw, 13px);
+  font-weight: 700;
+  letter-spacing: .13em;
+  line-height: 1.5;
+}
+.headline h2 {
+  font: 900 min(23vw, 26svh)/.84 "Big Shoulders Display", "Roboto Condensed", sans-serif;
+  letter-spacing: -.035em;
+  margin: 4svh 0;
+}
+.status strong {
+  font: 700 clamp(20px, 3.3svh, 42px)/1.1 "Roboto Condensed", sans-serif;
+  letter-spacing: .09em;
+}
+.status p { margin-top: 1svh; font-size: clamp(13px, 1vw, 18px); }
+.location { position: absolute; bottom: 4svh; text-transform: uppercase; }
+:global([data-static]) .upcoming {
+  visibility: visible;
+  position: relative;
+  min-height: 100svh;
+  z-index: 0;
+}
+:global([data-static]) .footage { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .footage video { display: none; }
+}
+
+.previous {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 6vw;
+  align-items: center;
+  padding: clamp(56px, 8vw, 148px) var(--gutter);
+  background: #000;
+  color: #f5f5f5;
+}
+.poster { width: 100%; height: auto; }
+.details { max-width: 850px; }
+.kicker, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.kicker { border-top: 1px solid #fff4; padding-top: 16px; }
+.kicker span:last-child, .actions button span { color: #ff343e; }
+.details h2 {
+  font: 700 5.1vw/1 "Roboto Condensed", sans-serif;
+  letter-spacing: -.04em;
+  margin: .38em 0;
+}
+.facts {
+  display: flex;
+  gap: 1em 4vw;
+  flex-wrap: wrap;
+  border-block: 1px solid #fff3;
+  padding-block: 1em;
+  font: 700 clamp(17px, 1.55vw, 30px)/1.2 "Roboto Condensed", sans-serif;
+  margin-bottom: 1.35em;
+}
+.facts span { display: block; margin-top: .45em; color: #bbb; font: 500 clamp(12px, .95vw, 17px)/1.4 Manrope, sans-serif; }
+.description { font-size: clamp(14px, 1.08vw, 18px); color: #c6c6c6; line-height: 1.65; margin-top: .65em; }
+.lineup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35em .7em;
+  margin-block: 1.5em;
+  font: 700 clamp(16px, 1.32vw, 26px)/1.15 "Roboto Condensed", sans-serif;
+}
+.lineup li:not(:last-child)::after { content: "/"; color: #777; margin-left: .7em; }
+.actions { border-top: 1px solid #fff3; padding-top: 1.2em; }
+.actions button { font: 700 clamp(19px, 1.65vw, 30px)/1.6 "Roboto Condensed", sans-serif; }
+.actions a { color: #bbb; }
+.actions :is(a, button):hover { color: #ff343e; }
+.player {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #000;
+  color: white;
+  margin: 0;
+  padding: 60px 3vw 24px;
+  overscroll-behavior: contain;
+}
+.player::backdrop { background: #000; }
+.player button { position: absolute; right: 3vw; top: 6px; font: 36px/48px Manrope, sans-serif; width: 48px; }
+.player video { width: 100%; height: 100%; object-fit: contain; }
+:global(html):has(.player[open]) { overflow: hidden; }
+@media (max-width: 800px) {
+  .previous { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .details h2 { font-size: 10.4vw; }
+  .kicker { letter-spacing: .06em; }
+  .facts { justify-content: space-between; }
+}
+@media (max-height: 450px) {
+  .headline h2 { font-size: 20svh; }
+  .location { bottom: 1svh; }
+}

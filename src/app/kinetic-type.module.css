@@ -6,38 +6,17 @@
   font-display: block;
 }
 
-/* Stage 1: outer background, visually distinct from the pure-black capsule. */
+.track { position: relative; background: #000; }
+.anchor { position: absolute; width: 1px; height: 1px; }
+.showsAnchor { position: absolute; bottom: 0; height: 100svh; width: 1px; pointer-events: none; }
 .stage {
-  position: relative;
+  position: sticky;
+  top: 0;
   isolation: isolate;
-  width: 100%;
   height: 100svh;
-  min-height: 520px;
   overflow: clip;
-  background: #101010;
-  --type-font-size: 13.8vh;
-  --type-line: 0.851;
-  --col-w: 7.3vh;
-  --perspective: 2200px;
-  --sx-0: 1;
-  --sx-1: 1;
-  --sx-2: 1;
-  --sx-3: 0.72;
-  --sx-4: 1;
-  --sx-5: 1.25;
+  background: #000;
 }
-
-/* Stage 2: expanding capsule, driven by clip-path so children stay unscaled. */
-.capsule {
-  position: absolute;
-  inset: 0;
-  background: #000000;
-  clip-path: inset(9vh 43.5vw round 999px);
-  contain: paint;
-  will-change: clip-path;
-}
-
-/* Stage 3: cylindrical typography surface. */
 .field {
   position: absolute;
   inset: 0;
@@ -74,24 +53,95 @@
 .letter[data-i="0"] { transform: scaleX(var(--sx-0)); }
 .letter[data-i="1"] { transform: scaleX(var(--sx-1)); }
 .letter[data-i="2"] { transform: scaleX(var(--sx-2)); }
-.letter[data-i="3"] { transform: scaleX(var(--sx-3)); }
+.letter[data-i="3"] { transform: scaleX(var(--sx-3)); opacity: var(--m-opacity, 1); }
 .letter[data-i="4"] { transform: scaleX(var(--sx-4)); }
 .letter[data-i="5"] { transform: scaleX(var(--sx-5)); }
 
-/* Stage 4: reserved for Phase 02 foreground artist gallery. Intentionally empty. */
 .galleryLayer {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-
-@media (max-width: 680px) {
-  .capsule { clip-path: inset(10vh 36vw round 999px); }
+.card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(42vw, 52svh);
 }
-
-@media (prefers-reduced-motion: reduce) and (min-width: 681px) {
-  .capsule { clip-path: inset(9vh 43.5vw round 999px); }
+.artwork {
+  position: absolute;
+  inset: 0;
 }
-@media (prefers-reduced-motion: reduce) and (max-width: 680px) {
-  .capsule { clip-path: inset(10vh 36vw round 999px); }
+.card figure {
+  position: relative;
+  margin: 0;
+  border: 1px solid rgb(255 255 255 / 22%);
+  background: #000;
 }
+.card [data-portrait] {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 35%;
+  color: transparent;
+}
+.card:first-child { width: min(46vw, 60svh); }
+.card:first-child [data-portrait] { aspect-ratio: 1.16; }
+.card:nth-child(7) { width: min(40vw, 46svh); }
+.card:nth-child(7) [data-portrait] { aspect-ratio: .89; }
+.card figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 1em;
+  font-size: clamp(10px, .78vw, 12px);
+  line-height: 3;
+  letter-spacing: .12em;
+  font-weight: 600;
+  color: #fffc;
+  font-variant-numeric: tabular-nums;
+}
+.card figcaption span + span { color: #fff9; }
+.sleeve {
+  position: absolute;
+  top: var(--anchor-y);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: drift var(--period) ease-in-out var(--delay) infinite paused;
+}
+.sleeve[data-floating] img { animation-play-state: running; }
+@keyframes drift {
+  0%, 100% { transform: translate(calc(-3px * var(--drift)), calc(6px * var(--drift))) rotate(-1deg); }
+  50% { transform: translate(calc(3px * var(--drift)), calc(-6px * var(--drift))) rotate(1deg); }
+}
+@media (max-width: 679px) {
+  .galleryLayer .card { width: min(71vw, 52svh); }
+  .sleeve { scale: .62; }
+  /* Let the corners peek above and below neighboring portraits. */
+  .sleeve:first-child { margin-left: 6%; top: 4%; }
+  .sleeve:last-child { margin-left: -6%; top: 98%; }
+  .sleeve:only-child { top: 79%; }
+}
+.track[data-static], .track[data-static] .stage {
+  height: auto !important;
+  position: relative;
+}
+.track[data-static] .field { display: none; }
+.track[data-static] .anchor { top: 100svh !important; }
+.track[data-static] .galleryLayer {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1rem;
+  padding: 1rem;
+}
+.track[data-static] .card {
+  position: static;
+  width: 100%;
+}
+.track[data-static] .artwork { display: none; }

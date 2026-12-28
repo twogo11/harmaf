@@ -1,5 +1,6 @@
 "use client";
 
+import { PreviousShow } from "./live-shows";
 import KineticType from "./kinetic-type";
 import VideoHero from "./video-hero";
 import { createHeroMotion } from "./hero-motion";
@@ -156,7 +157,7 @@ export default function Storefront() {
   return (
     <>
       <main>
-      <VideoHero navigation={
+      <KineticType><VideoHero navigation={
         <header className="site-header editorial-header">
           <Link className="wordmark editorial-wordmark" href="/home" onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -170,7 +171,7 @@ export default function Storefront() {
             <a href="#artists">ГИШҮҮД</a>
             <a href="#works">УРАН БҮТЭЭЛ</a>
             <a href="#drops">MERCH</a>
-            <a href="https://www.youtube.com/watch?v=tV9P6_lK-Ww">ТОГЛОЛТ</a>
+            <a href="#shows">ТОГЛОЛТ</a>
           </nav>
           <div className="editorial-actions">
             <button type="button" aria-label={`Сагс (${bagCount})`} onClick={() => { setNotice(""); dialog.current?.showModal(); }}>
@@ -181,8 +182,9 @@ export default function Storefront() {
             </button>
           </div>
         </header>
-      } />
-      <KineticType />
+      } /></KineticType>
+      <PreviousShow />
+      <div className="merch-track">
       <section className="hero" id="top" ref={hero} aria-label="Онцлох бүтээгдэхүүн" style={{
         "--accent": products[0].accent,
       } as CSSProperties}>
@@ -312,6 +314,7 @@ export default function Storefront() {
         </div>
         <a className="hero-jump meta" href="#drops">Шинэ коллекц <ArrowDown size={13} /></a>
       </section>
+      </div>
 
         <section className="drops section-padding" id="drops" aria-labelledby="drops-title">
           <div className="section-heading flex items-end justify-between">
